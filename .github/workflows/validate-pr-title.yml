@@ -23,7 +23,7 @@ jobs:
                   node-version-file: '.nvmrc'
                   cache: 'yarn'
             - name: Install dependencies
-              run: yarn install --immutable
+              run: yarn install --frozen-lockfile
             - name: Lint
               run: |
                   yarn lint:commit-message <<"EOM"

@@ -1,0 +1,110 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+    tags-ignore: ['**']
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Checks (engine + web)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: corepack enable
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: yarn
+      - run: yarn install --frozen-lockfile
+      # Engine: build, lint, test. Web: typecheck, test, build (against the built engine).
+      - run: yarn run check
+      - uses: actions/upload-artifact@v4
+        with:
+          name: engine-dist
+          path: packages/engine/dist
+          retention-days: 1
+
+  # Publishes uno-engine to npm when commits since the last release touch packages/engine
+  # and warrant one (fix:, feat:, breaking change).
+  release:
+    name: Release engine
+    needs: [checks]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: corepack enable
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: yarn
+      - run: yarn install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: engine-dist
+          path: packages/engine/dist
+      - id: release
+        uses: cycjimmy/semantic-release-action@v4
+        with:
+          working_directory: packages/engine
+          semantic_version: 23.0.8
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - if: steps.release.outputs.new_release_published == 'true'
+        run: echo "# Published uno-engine v${{ steps.release.outputs.new_release_version }}" >> "$GITHUB_STEP_SUMMARY"
+
+  # main deploys the web app to uno.caseiro.dev; other branches upload a preview version.
+  deploy:
+    name: Deploy web
+    needs: [checks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: 'false'
+      BRANCH: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: corepack enable
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: yarn
+      - run: yarn install --frozen-lockfile
+      - run: yarn build
+      - name: Deploy
+        working-directory: apps/web
+        run: |
+          set -euo pipefail
+          if [ "$BRANCH" = "main" ]; then
+            out=$(npx wrangler deploy)
+          else
+            alias=$(printf '%s' "$BRANCH" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//' | cut -c1-30)
+            case "$alias" in [a-z]*) ;; *) alias="b-$alias" ;; esac
+            out=$(npx wrangler versions upload --preview-alias "$alias")
+          fi
+          echo "$out"
+          {
+            echo "### Deployed ($BRANCH)"
+            printf '%s\n' "$out" | grep -oE 'https://[^ ]+' | sort -u | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"

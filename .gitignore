@@ -1,44 +1,12 @@
-lib-cov
-*.seed
-*.log
-*.csv
-*.dat
-*.out
-*.pid
-*.gz
-*.swp
-
-pids
-logs
-results
-tmp
-
-# Build
-public/css/main.css
-
-# Coverage reports
-coverage
-
-# API keys and secrets
+node_modules/
+dist/
+coverage/
+.wrangler/
 .env
-
-# Dependency directory
-node_modules
-bower_components
-
-# Editors
-.idea
-*.iml
-
-# OS metadata
+.env.*
+!.env.example
+.dev.vars*
+*.log
 .DS_Store
-Thumbs.db
-
-# Ignore built ts files
-dist/**/*
-
-# Ignore output from coverage report
-coverage
-
-# Ignore generated api documentation
+.idea
 docs/api

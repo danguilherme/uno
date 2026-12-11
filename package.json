@@ -1,0 +1,25 @@
+{
+  "name": "uno",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "yarn workspace uno-engine build && yarn workspace uno-web build",
+    "test": "yarn workspace uno-engine test && yarn workspace uno-web test",
+    "lint": "yarn workspace uno-engine lint",
+    "check": "yarn workspace uno-engine build && yarn workspace uno-engine lint && yarn workspace uno-engine test && yarn workspace uno-web run check",
+    "lint:commit-message": "commitlint --help-url https://github.com/danguilherme/uno/blob/main/CONTRIBUTING.md#committing"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^19.3.0",
+    "@commitlint/config-conventional": "^19.2.2"
+  },
+  "commitlint": {
+    "extends": [
+      "@commitlint/config-conventional"
+    ]
+  },
+  "packageManager": "yarn@1.22.19"
+}

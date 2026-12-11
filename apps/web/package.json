@@ -1,0 +1,25 @@
+{
+  "name": "uno-web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "rsbuild build --watch & wrangler dev",
+    "build": "rsbuild build",
+    "preview": "rsbuild build && wrangler dev",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p src/worker/tsconfig.json",
+    "test": "rstest run",
+    "check": "yarn run typecheck && yarn run test && yarn run build"
+  },
+  "dependencies": {
+    "qrcode-generator": "^2.0.4",
+    "uno-engine": "*"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261209.1",
+    "@rsbuild/core": "^2.3.10",
+    "@rstest/core": "^0.12.6",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.173.0"
+  }
+}
