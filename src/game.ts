@@ -5,12 +5,16 @@ import {
   BeforeDrawEvent,
   BeforePassEvent,
   CancelableEventEmitter,
+  CardEffect,
+  CardEffectEvent,
   CardPlayEvent,
   DrawEvent,
   GameEndEvent,
   NextPlayerEvent,
+  RoundStartEvent,
 } from './events';
 import { GameDirection } from './game-directions';
+import { HouseRule } from './house-rules/house-rule';
 import { Player } from './player';
 
 const CARDS_PER_PLAYER = 7;
@@ -23,7 +27,9 @@ const CARDS_PER_PLAYER = 7;
  * @fires `beforepass`
  * @fires `beforecardplay`
  * @fires `cardplay`
+ * @fires `cardeffect`
  * @fires `nextplayer`
+ * @fires `roundstart`
  * @fires `end`
  */
 export class Game extends CancelableEventEmitter {
@@ -45,25 +51,38 @@ export class Game extends CancelableEventEmitter {
    * value: true/false
    */
   private yellers: { [key: string]: boolean } = {};
-  /**
-   * Draw cards that stack (see the CumulativeDrawTwo and CumulativeDrawFour house rules).
-   */
-  private stackable: Value[] = [];
-  /**
-   * Cards the current player must draw unless they stack another card of `stackValue`.
-   */
-  private _cardsToDraw = 0;
-  private stackValue: Value | undefined;
-  /** See the JumpIn house rule. */
-  private jumpInAllowed = false;
   private _winner: Player | undefined;
+  /**
+   * The house rules of this game, each with the API its `setup` returned.
+   */
+  private rules = new Map<HouseRule<unknown>, unknown>();
 
-  constructor(playerNames: string[], houseRules: { setup: Function }[] = []) {
+  /**
+   * @param playerNames 2 to 10 different names
+   * @param houseRules the house rules to play with: each one's `setup` runs once, in order
+   */
+  constructor(playerNames: string[], houseRules: HouseRule<unknown>[] = []) {
     super();
 
     this._players = this.fixPlayers(playerNames);
-    houseRules.forEach((rule) => rule.setup(this));
+    houseRules.forEach((rule) => {
+      if (this.rules.has(rule))
+        throw new Error('The same house rule cannot be given twice');
+      this.rules.set(rule, undefined);
+    });
+    houseRules.forEach((rule) => this.rules.set(rule, rule.setup(this)));
     this.newGame();
+  }
+
+  /**
+   * The API a house rule exposed (what its `setup` returned), or `undefined`
+   * when this game does not play with it.
+   *
+   * @example
+   * game.rule(JumpIn)?.jumpIn(player, card);
+   */
+  rule<Api>(rule: HouseRule<Api>): Api | undefined {
+    return this.rules.get(rule) as Api | undefined;
   }
 
   newGame() {
@@ -72,8 +91,6 @@ export class Game extends CancelableEventEmitter {
     this._discardPile = [];
     this.yellers = {};
     this.drawn = false;
-    this._cardsToDraw = 0;
-    this.stackValue = undefined;
     this._winner = undefined;
 
     this._players.forEach(
@@ -91,6 +108,8 @@ export class Game extends CancelableEventEmitter {
     this._currentPlayer = this._players[
       getRandomInt(0, this._players.length - 1)
     ];
+
+    this.dispatchEvent(new RoundStartEvent(this));
   }
 
   getPlayer(name: string) {
@@ -103,11 +122,16 @@ export class Game extends CancelableEventEmitter {
     return this._currentPlayer;
   }
 
+  /**
+   * Makes `player` the current player, starting a fresh turn (they may draw again).
+   * Fires no event.
+   */
   set currentPlayer(player: Player) {
     player = this.getPlayer(player.name);
     if (!player) throw new Error('The given player does not exist');
 
     this._currentPlayer = player;
+    this.drawn = false;
   }
 
   get nextPlayer() {
@@ -131,14 +155,6 @@ export class Game extends CancelableEventEmitter {
    */
   get discardPile(): readonly Card[] {
     return this._discardPile.slice();
-  }
-
-  /**
-   * Cards the current player must draw because of stacked draw cards
-   * (only with a cumulative house rule; 0 otherwise).
-   */
-  get cardsToDraw() {
-    return this._cardsToDraw;
   }
 
   /**
@@ -167,49 +183,6 @@ export class Game extends CancelableEventEmitter {
     return this._winner !== undefined;
   }
 
-  /**
-   * Lets a player play a card identical to the top of the discard pile out of turn.
-   *
-   * @internal used by the JumpIn house rule.
-   */
-  enableJumpIn() {
-    this.jumpInAllowed = true;
-  }
-
-  /**
-   * `player` plays `card` out of turn because it is identical (same value and color) to the
-   * top of the discard pile. Play continues from `player`, skipping everyone in between.
-   * Only with the JumpIn house rule; wild cards cannot jump in.
-   *
-   * @fires `beforecardplay`
-   * @fires `cardplay`
-   * @fires `nextplayer`
-   * @fires `end`
-   */
-  jumpIn(player: Player, card: Card) {
-    this.assertNotOver();
-    if (!this.jumpInAllowed) throw new Error('Jumping in is not allowed in this game');
-    player = this.getPlayer(player.name);
-    if (!player) throw new Error('The given player does not exist');
-    const top = this.discardedCard;
-    if (!card || card.isWildCard() || card.value !== top.value || card.color !== top.color)
-      throw new Error(`Only a card identical to ${top} can jump in`);
-    if (!player.hasCard(card)) throw new Error(`${player} does not have card ${card} at hand`);
-
-    this._currentPlayer = player;
-    this.drawn = false;
-    this.play(card);
-  }
-
-  /**
-   * Lets cards of `value` (DRAW TWO or WILD DRAW FOUR) stack on each other.
-   *
-   * @internal used by the cumulative house rules.
-   */
-  enableStacking(value: Value.DRAW_TWO | Value.WILD_DRAW_FOUR) {
-    if (!this.stackable.includes(value)) this.stackable.push(value);
-  }
-
   get players() {
     return this._players;
   }
@@ -233,6 +206,9 @@ export class Game extends CancelableEventEmitter {
   }
 
   /**
+   * `player` (the current player by default) draws `qty` cards (1 by default).
+   * `beforedraw` listeners may change how many.
+   *
    * @fires `beforedraw`
    * @fires `draw`
    */
@@ -240,28 +216,22 @@ export class Game extends CancelableEventEmitter {
     this.assertNotOver();
     player = player || this._currentPlayer;
     const isCurrent = player.name === this._currentPlayer.name;
-    const paysStack = isCurrent && this._cardsToDraw > 0;
 
-    if (isCurrent && this.drawn && !paysStack)
+    if (isCurrent && this.drawn)
       throw new Error(`${player} has already drawn in this turn`);
 
-    qty = paysStack ? this._cardsToDraw : qty || 1;
+    qty = qty || 1;
 
-    if (!silent && !this.dispatchEvent(new BeforeDrawEvent(player, qty)))
-      return;
+    if (!silent) {
+      const event = new BeforeDrawEvent(player, qty, this);
+      if (!this.dispatchEvent(event)) return;
+      qty = event.quantity;
+    }
 
     const drawnCards = this.privateDraw(player, qty);
-    if (paysStack) {
-      this._cardsToDraw = 0;
-      this.stackValue = undefined;
-    }
     if (isCurrent) this.drawn = true;
 
-    if (!silent && !this.dispatchEvent(new DrawEvent(player, drawnCards)))
-      return;
-
-    // drawing the stacked cards ends the turn
-    if (paysStack) this.goToNextPlayer();
+    if (!silent) this.dispatchEvent(new DrawEvent(player, drawnCards, this));
   }
 
   /**
@@ -270,22 +240,22 @@ export class Game extends CancelableEventEmitter {
    */
   pass() {
     this.assertNotOver();
-    if (this._cardsToDraw > 0)
-      throw new Error(
-        `${this._currentPlayer} must draw ${this._cardsToDraw} cards before passing`,
-      );
     if (!this.drawn)
       throw new Error(
         `${this._currentPlayer} must draw at least one card before passing`,
       );
 
-    if (!this.dispatchEvent(new BeforePassEvent(this._currentPlayer))) return;
+    if (!this.dispatchEvent(new BeforePassEvent(this._currentPlayer, this))) return;
     this.goToNextPlayer();
   }
 
   /**
+   * The current player plays `card`. Its effect (see `cardeffect`) is applied,
+   * and the turn passes on.
+   *
    * @fires `beforecardplay`
    * @fires `cardplay`
+   * @fires `cardeffect`
    * @fires `nextplayer`
    * @fires `end`
    */
@@ -299,16 +269,12 @@ export class Game extends CancelableEventEmitter {
 
     if (
       !silent &&
-      !this.dispatchEvent(new BeforeCardPlayEvent(card, this._currentPlayer))
+      !this.dispatchEvent(new BeforeCardPlayEvent(card, this._currentPlayer, this))
     )
       return;
 
     if (card.color == undefined)
       throw new Error('Card must have its color set before playing');
-    if (this._cardsToDraw > 0 && !card.is(this.stackValue))
-      throw new Error(
-        `${currentPlayer} must draw ${this._cardsToDraw} cards or stack a ${Value[this.stackValue]}`,
-      );
     // check if the played card matches the card from the discard pile...
     if (!card.matches(this.discardedCard))
       throw new Error(
@@ -320,7 +286,7 @@ export class Game extends CancelableEventEmitter {
 
     if (
       !silent &&
-      !this.dispatchEvent(new CardPlayEvent(card, this._currentPlayer))
+      !this.dispatchEvent(new CardPlayEvent(card, this._currentPlayer, this))
     )
       return;
 
@@ -328,36 +294,50 @@ export class Game extends CancelableEventEmitter {
       const score = this.calculateScore();
       // game is over, we have a winner!
       this._winner = currentPlayer;
-      this.dispatchEvent(new GameEndEvent(this._currentPlayer, score));
+      this.dispatchEvent(new GameEndEvent(this._currentPlayer, score, this));
       return;
     }
 
-    switch (played.value) {
-      case Value.WILD_DRAW_FOUR:
-      case Value.DRAW_TWO: {
-        const amount = played.value === Value.DRAW_TWO ? 2 : 4;
-        if (this.stackable.includes(played.value)) {
-          // the next player either stacks another card of this value or draws them all
-          this._cardsToDraw += amount;
-          this.stackValue = played.value;
-          break;
-        }
-        this.privateDraw(this.getNextPlayer(), amount);
-        this.goToNextPlayer(true);
-        break;
-      }
-      case Value.SKIP:
-        this.goToNextPlayer(true);
-        break;
-      case Value.REVERSE:
-        this.reverseGame();
-        if (this._players.length == 2)
-          // Reverse works like Skip
-          this.goToNextPlayer(true);
-        break;
+    const effect = new CardEffectEvent(
+      played,
+      currentPlayer,
+      this.defaultEffect(played),
+      this,
+    );
+    if (silent || this.dispatchEvent(effect)) {
+      if (effect.reverse) this.reverseGame();
+      if (effect.draw > 0) this.privateDraw(this.getNextPlayer(), effect.draw);
+      for (let i = 0; i < effect.skip; i++) this.goToNextPlayer(true);
+      if (!effect.endTurn) return;
     }
 
     this.goToNextPlayer();
+  }
+
+  /**
+   * What `card` does by the official rules.
+   */
+  private defaultEffect(card: Card): CardEffect {
+    const effect: CardEffect = { draw: 0, skip: 0, reverse: false, endTurn: true };
+    switch (card.value) {
+      case Value.DRAW_TWO:
+        effect.draw = 2;
+        effect.skip = 1;
+        break;
+      case Value.WILD_DRAW_FOUR:
+        effect.draw = 4;
+        effect.skip = 1;
+        break;
+      case Value.SKIP:
+        effect.skip = 1;
+        break;
+      case Value.REVERSE:
+        effect.reverse = true;
+        // with two players, Reverse works like Skip
+        if (this._players.length == 2) effect.skip = 1;
+        break;
+    }
+    return effect;
   }
 
   /**
@@ -466,7 +446,7 @@ export class Game extends CancelableEventEmitter {
     this.drawn = false;
 
     this._currentPlayer = this.getNextPlayer();
-    if (!silent) this.dispatchEvent(new NextPlayerEvent(this._currentPlayer));
+    if (!silent) this.dispatchEvent(new NextPlayerEvent(this._currentPlayer, this));
   }
 
   reverseGame() {

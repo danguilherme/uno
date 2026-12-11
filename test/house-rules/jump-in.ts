@@ -1,7 +1,11 @@
-import { Card, Color, Value } from '../../src/card';
-import { Game } from '../../src/game';
-import CumulativeDrawTwo from '../../src/house-rules/cumulative-draw-two';
-import JumpIn from '../../src/house-rules/jump-in';
+import {
+  Card,
+  Color,
+  CumulativeDrawTwo,
+  Game,
+  JumpIn,
+  Value,
+} from '../../src/uno-engine';
 
 describe('House Rule: Jump in', function () {
   let game: Game;
@@ -17,7 +21,7 @@ describe('House Rule: Jump in', function () {
     const seven = new Card(Value.SEVEN, Color.RED);
     caio.hand = [seven, new Card(Value.ONE, Color.BLUE)];
 
-    game.jumpIn(caio, seven);
+    game.rule(JumpIn).jumpIn(caio, seven);
 
     expect(game.discardedCard).toBe(seven);
     expect(caio.hand).toHaveLength(1);
@@ -28,7 +32,7 @@ describe('House Rule: Jump in', function () {
     const caio = game.getPlayer('Caio');
     const blueSeven = new Card(Value.SEVEN, Color.BLUE);
     caio.hand = [blueSeven, new Card(Value.ONE, Color.BLUE)];
-    expect(() => game.jumpIn(caio, blueSeven)).toThrow();
+    expect(() => game.rule(JumpIn).jumpIn(caio, blueSeven)).toThrow();
     expect(game.currentPlayer.name).toBe('Ana');
   });
 
@@ -41,18 +45,14 @@ describe('House Rule: Jump in', function () {
     const duda = game.getPlayer('Duda');
     const second = new Card(Value.DRAW_TWO, Color.RED);
     duda.hand = [second, new Card(Value.ONE, Color.RED)];
-    game.jumpIn(duda, second);
+    game.rule(JumpIn).jumpIn(duda, second);
 
-    expect(game.cardsToDraw).toBe(4);
+    expect(game.rule(CumulativeDrawTwo).cardsToDraw).toBe(4);
     expect(game.currentPlayer.name).toBe('Ana');
   });
 
   it('is not allowed without the house rule', function () {
     const plain = new Game(['Ana', 'Bia']);
-    const top = plain.discardedCard;
-    const same = new Card(top.value, top.color);
-    const other = plain.players.find((p) => p !== plain.currentPlayer);
-    other.hand = [same, new Card(Value.ONE, Color.RED)];
-    expect(() => plain.jumpIn(other, same)).toThrow();
+    expect(plain.rule(JumpIn)).toBeUndefined();
   });
 });

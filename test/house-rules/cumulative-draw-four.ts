@@ -1,6 +1,4 @@
-import { Card, Color, Value } from '../../src/card';
-import { Game } from '../../src/game';
-import CumulativeDrawFour from '../../src/house-rules/cumulative-draw-four';
+import { Card, Color, CumulativeDrawFour, Game, Value } from '../../src/uno-engine';
 
 describe('House Rule: Cumulative draw four', function () {
   let game: Game;
@@ -22,19 +20,19 @@ describe('House Rule: Cumulative draw four', function () {
 
     const second = game.currentPlayer;
     expect(second).not.toBe(first);
-    expect(game.cardsToDraw).toBe(4);
+    expect(game.rule(CumulativeDrawFour).cardsToDraw).toBe(4);
     second.hand = [drawFour(), new Card(Value.ONE, Color.RED)];
     game.play(second.hand[0]);
 
     const third = game.currentPlayer;
     third.hand = [new Card(Value.ONE, Color.BLUE)];
-    expect(game.cardsToDraw).toBe(8);
+    expect(game.rule(CumulativeDrawFour).cardsToDraw).toBe(8);
     expect(() => game.pass()).toThrow();
     expect(() => game.play(third.hand[0])).toThrow();
 
     game.draw();
     expect(third.hand).toHaveLength(9);
-    expect(game.cardsToDraw).toBe(0);
+    expect(game.rule(CumulativeDrawFour).cardsToDraw).toBe(0);
     expect(game.currentPlayer).not.toBe(third);
   });
 
@@ -48,6 +46,6 @@ describe('House Rule: Cumulative draw four', function () {
     game.play(drawTwo);
 
     expect(next.hand).toHaveLength(before + 2);
-    expect(game.cardsToDraw).toBe(0);
+    expect(game.rule(CumulativeDrawFour).cardsToDraw).toBe(0);
   });
 });
