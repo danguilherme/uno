@@ -46,6 +46,7 @@ jobs:
       contents: write
       issues: write
       pull-requests: write
+      id-token: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -61,16 +62,13 @@ jobs:
         with:
           name: engine-dist
           path: packages/engine/dist
-      - id: release
-        uses: cycjimmy/semantic-release-action@v4
-        with:
-          working_directory: packages/engine
-          semantic_version: 23.0.8
+      # npm Trusted Publishing (OIDC): no NPM_TOKEN; needs npm >= 11.5.1 and id-token: write.
+      - run: npm install -g npm@^11.5.1
+      - name: Release
+        working-directory: packages/engine
+        run: npx --no semantic-release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-      - if: steps.release.outputs.new_release_published == 'true'
-        run: echo "# Published uno-engine v${{ steps.release.outputs.new_release_version }}" >> "$GITHUB_STEP_SUMMARY"
 
   # main deploys the web app to uno.caseiro.dev; other branches upload a preview version.
   deploy:
