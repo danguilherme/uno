@@ -1,3 +1,10 @@
+## [uno-engine-v2.1.0](https://github.com/danguilherme/uno/compare/v2.0.3...v2.1.0) (2026-12-11)
+
+
+### Features
+
+* **engine:** expose game state, add catchUno, Stack Draw Fours and Jump in ([1830191](https://github.com/danguilherme/uno/commit/1830191633541fcf59ba379726d8edfe8389e844))
+
 ## [2.0.3](https://github.com/danguilherme/uno/compare/v2.0.2...v2.0.3) (2024-04-30)
 
 
