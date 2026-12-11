@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   checks:
-    name: Checks (engine + web)
+    name: Checks
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -31,13 +31,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: engine-dist
-          path: packages/engine/dist
+          path: dist
           retention-days: 1
 
-  # Publishes uno-engine to npm when commits since the last release touch packages/engine
+  # Publishes uno-engine to npm when the commits since the last release
   # and warrant one (fix:, feat:, breaking change).
   release:
-    name: Release engine
+    name: Release
     needs: [checks]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -61,48 +61,10 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: engine-dist
-          path: packages/engine/dist
+          path: dist
       # npm Trusted Publishing (OIDC): no NPM_TOKEN; needs npm >= 11.5.1 and id-token: write.
       - run: npm install -g npm@^11.5.1
       - name: Release
-        working-directory: packages/engine
         run: npx --no semantic-release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-  # main deploys the web app to uno.caseiro.dev; other branches upload a preview version.
-  deploy:
-    name: Deploy web
-    needs: [checks]
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      WRANGLER_SEND_METRICS: 'false'
-      BRANCH: ${{ github.ref_name }}
-    steps:
-      - uses: actions/checkout@v4
-      - run: corepack enable
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: yarn
-      - run: yarn install --frozen-lockfile
-      - run: yarn build
-      - name: Deploy
-        working-directory: apps/web
-        run: |
-          set -euo pipefail
-          if [ "$BRANCH" = "main" ]; then
-            out=$(npx wrangler deploy)
-          else
-            alias=$(printf '%s' "$BRANCH" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//' | cut -c1-30)
-            case "$alias" in [a-z]*) ;; *) alias="b-$alias" ;; esac
-            out=$(npx wrangler versions upload --preview-alias "$alias")
-          fi
-          echo "$out"
-          {
-            echo "### Deployed ($BRANCH)"
-            printf '%s\n' "$out" | grep -oE 'https://[^ ]+' | sort -u | sed 's/^/- /'
-          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#0C3523"/>
-  <g transform="rotate(-12 32 32)">
-    <rect x="15" y="8" width="34" height="48" rx="6" fill="#fff"/>
-    <rect x="18" y="11" width="28" height="42" rx="4" fill="#E5484D"/>
-    <ellipse cx="32" cy="32" rx="11" ry="17" transform="rotate(25 32 32)" fill="#fff"/>
-    <text x="32" y="41" text-anchor="middle" font-family="Arial Rounded MT Bold, Nunito, Arial, sans-serif" font-weight="900" font-size="25" fill="#E5484D">1</text>
-  </g>
-</svg>
