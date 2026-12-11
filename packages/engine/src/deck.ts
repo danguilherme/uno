@@ -44,7 +44,6 @@ function createUnoDeck() {
 }
 
 export class Deck {
-  private originalDraw: Function;
   private shuffle = shuffle({ deck: createUnoDeck() });
 
   get cards() {
@@ -57,26 +56,22 @@ export class Deck {
 
   constructor() {}
 
-  draw(num?: number) {
-    num = num || 1;
-    let cards: Card[] = [];
+  /**
+   * Takes `num` cards (1 by default) from the top of the pile, or as many
+   * as are left when there are fewer.
+   */
+  draw(num?: number): Card[] {
+    num = Math.min(num === undefined ? 1 : num, this.length);
+    if (num <= 0) return [];
+    const drawn = this.shuffle.draw(num);
+    return Array.isArray(drawn) ? drawn : [drawn];
+  }
 
-    // if the amount to draw is more than the cards we have...
-    if (num >= this.length) {
-      const length = this.length;
-
-      // draw all we have...
-      cards = cards.concat(this.shuffle.draw.call(this, length));
-
-      // regenerate the draw pile
-      this.shuffle.reset();
-      this.shuffle.shuffle();
-
-      // then draw the rest we need
-      num = num - length;
-      if (num === 0) return cards;
-    }
-
-    return cards.concat(this.shuffle.draw(num));
+  /**
+   * Puts the given cards into the pile and shuffles it.
+   */
+  add(cards: Card[]) {
+    this.shuffle.putOnBottomOfDeck(cards);
+    this.shuffle.shuffle();
   }
 }

@@ -91,16 +91,20 @@ describe('Deck', function () {
     expect(deck).toHaveLength(107);
   });
 
-  it('has 108 cards after all cards are drawn', function () {
-    expect(deck).toHaveLength(108);
-    deck.draw(108);
-    expect(deck).toHaveLength(108);
+  it('is empty after all cards are drawn', function () {
+    expect(deck.draw(108)).toHaveLength(108);
+    expect(deck).toHaveLength(0);
   });
 
-  it('has 107 cards after all cards + 1 are drawn', function () {
+  it('gives only the cards it has when asked for more', function () {
+    expect(deck.draw(109)).toHaveLength(108);
+    expect(deck.draw()).toHaveLength(0);
+  });
+
+  it('shuffles added cards into the pile', function () {
+    const cards = deck.draw(10);
+    deck.add(cards);
     expect(deck).toHaveLength(108);
-    deck.draw(109);
-    expect(deck).toHaveLength(107);
   });
 
   describe('Card', function () {

@@ -3,7 +3,6 @@
 Uno game implemented in JavaScript.
 
 [![npm package](https://img.shields.io/npm/v/uno-engine.svg?label=uno-engine)](https://www.npmjs.com/package/uno-engine)
-[![Build Status](https://img.shields.io/travis/danguilherme/uno/master.svg)](https://travis-ci.org/danguilherme/uno)
 [![License](https://img.shields.io/github/license/danguilherme/uno.svg)](LICENSE)
 [![semantic-release](https://img.shields.io/badge/%20%20%F0%9F%93%A6%F0%9F%9A%80-semantic--release-e10079.svg)](https://github.com/semantic-release/semantic-release)
 
@@ -29,7 +28,7 @@ import { Game } from 'uno-engine';
 ### New Game
 ```ts
 const players = ['Player 1', 'Player 2', 'etc.']; // maximum 10 players with unique names
-const customRules = [CumulativeDrawTwo];          // you can add your own rules (see https://github.com/danguilherme/uno/tree/v0.1.0-alpha/src/house-rules)
+const customRules = [CumulativeDrawTwo];          // optional house rules, see below
 const game = new Game(players, customRules);      // initialize the game
 ```
 After starting a new game, the first card will be randomly chosen, hands of 7 dealt, and a player will be randomly chosen to go first.
@@ -88,7 +87,7 @@ try {
   // see `Card Properties` for setting wild and wd4 color
 }
 
-game.draw(); // draw a card for the current player
+game.draw(); // draw a card for the current player (once per turn; throws on a second draw)
 
 try {
   game.pass(); // current player pass after drawing
@@ -106,6 +105,37 @@ game.uno("Player 1"); // Other than current player yells UNO
                       //   and make him draw 2 cards. If there's no one,
                       //   the yelling player draws instead.
 ```
+
+// Catching someone who forgot to yell UNO!
+game.catchUno(accuser, accused); // `accused` draws 2 if they hold 1 card and did not yell UNO!,
+                                 // otherwise `accuser` draws 2. Returns the player who drew.
+```
+
+### Game State
+```ts
+game.discardedCard;        // top of the discard pile
+game.discardPile;          // the whole discard pile, top card last
+game.deck.length;          // cards left in the draw pile
+game.playingDirection;     // GameDirection.CLOCKWISE or GameDirection.COUNTER_CLOCKWISE
+game.cardsToDraw;          // cards the current player must draw unless they stack (house rules)
+game.hasDrawn;             // whether the current player has drawn this turn
+game.hasYelledUno(player); // whether `player` yelled UNO! for the cards they hold
+game.isOver;               // a player emptied their hand
+game.winner;               // that player
+```
+
+When the draw pile runs out, the discard pile (minus its top card) is shuffled back into it, and wild cards in it lose their chosen color.
+
+### House Rules
+```ts
+import { CumulativeDrawFour, CumulativeDrawTwo, Game, JumpIn } from 'uno-engine';
+
+const game = new Game(['Ana', 'Bia', 'Caio'], [CumulativeDrawTwo, JumpIn]);
+```
+
+- `CumulativeDrawTwo`: a player facing a DRAW TWO may answer with another DRAW TWO; the first player who doesn't draws them all (`game.draw()`) and loses the turn.
+- `CumulativeDrawFour`: the same for WILD DRAW FOUR. The two never mix: a DRAW TWO can't answer a WILD DRAW FOUR.
+- `JumpIn`: a player holding a card identical to the top of the discard pile (same color and value, not wild) may play it out of turn with `game.jumpIn(player, card)`. Play continues from them.
 
 ### Game Events
 
@@ -148,4 +178,4 @@ game.on('end', ({ data: { winner, score } }) => {
 
 ## Game Rules
 
-Check all the [official game rules](RULES.md).
+Check all the [official game rules](https://github.com/danguilherme/uno/blob/main/RULES.md).

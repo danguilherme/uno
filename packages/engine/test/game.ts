@@ -166,7 +166,7 @@ describe('Game', function () {
           discardedCard.color == Color.RED ? Color.BLUE : Color.RED,
         );
 
-        curr.hand = [wildCard];
+        curr.hand = [wildCard, new Card(Value.ONE, Color.RED)];
 
         expect(wildCard.matches(discardedCard)).toBe(true);
         expect(() => game.play(wildCard)).not.toThrow();

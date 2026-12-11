@@ -10,6 +10,7 @@ declare module 'shuffle' {
     shuffle(): void;
     draw(): T;
     draw(quantity: number): T[];
+    putOnBottomOfDeck(cards: T | T[]): void;
   }
 
   interface ShuffleOptions<T = any> {

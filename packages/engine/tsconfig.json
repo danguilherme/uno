@@ -14,5 +14,5 @@
       "*": ["node_modules/*", "src/types/*"]
     }
   },
-  "include": ["build/**/*", "src/**/*", "src/global"]
+  "include": ["src/**/*", "src/global"]
 }

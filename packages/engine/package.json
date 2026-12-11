@@ -6,7 +6,7 @@
   "main": "dist/uno-engine.cjs.js",
   "module": "dist/uno-engine.esm.js",
   "browser": "dist/uno-engine.umd.js",
-  "types": "dist/src/uno-engine.d.ts",
+  "types": "dist/uno-engine.d.ts",
   "scripts": {
     "build": "rollup -c --bundleConfigAsCjs",
     "dev": "rollup -c -w",
@@ -15,8 +15,7 @@
     "test": "jest",
     "test:report": "yarn test --coverage --verbose",
     "test:watch": "yarn test --watchAll",
-    "semantic-release": "semantic-release",
-    "lint:commit-message": "commitlint --help-url https://github.com/danguilherme/uno/blob/main/CONTRIBUTING.md#committing"
+    "typecheck": "tsc --noEmit"
   },
   "keywords": [
     "uno",
@@ -28,7 +27,8 @@
   "author": "Guilherme Ventura (https://danguilherme.github.io/)",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/danguilherme/uno.git"
+    "url": "git+https://github.com/danguilherme/uno.git",
+    "directory": "packages/engine"
   },
   "bugs": {
     "url": "https://github.com/danguilherme/uno/issues"
@@ -43,8 +43,6 @@
     "shuffle": "^0.2.5"
   },
   "devDependencies": {
-    "@commitlint/cli": "^19.3.0",
-    "@commitlint/config-conventional": "^19.2.2",
     "@rollup/plugin-commonjs": "^25.0.7",
     "@rollup/plugin-node-resolve": "^15.2.3",
     "@semantic-release/changelog": "^6.0.3",
@@ -61,14 +59,12 @@
     "tslib": "^2.6.2",
     "tslint": "^6.1.3",
     "typedoc": "^0.25.13",
-    "typescript": "^5.4.5"
-  },
-  "commitlint": {
-    "extends": [
-      "@commitlint/config-conventional"
-    ]
+    "typescript": "^5.4.5",
+    "semantic-release-monorepo": "^8.0.2"
   },
   "release": {
+    "extends": "semantic-release-monorepo",
+    "tagFormat": "v${version}",
     "branches": [
       "+([0-9])?(.{+([0-9]),x}).x",
       "main",
@@ -113,6 +109,5 @@
         }
       ]
     ]
-  },
-  "packageManager": "yarn@1.22.19"
+  }
 }
