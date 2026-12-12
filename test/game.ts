@@ -439,3 +439,88 @@ describe('Game', function () {
     });
   });
 });
+
+describe('Game events for house rules', function () {
+  let game: Game;
+
+  beforeEach(function () {
+    game = new Game(['Ana', 'Bia', 'Caio']);
+    game.currentPlayer = game.getPlayer('Ana');
+    game.discardedCard = new Card(Value.FIVE, Color.RED);
+  });
+
+  it('fires cardeffect with the default effect, and applies changes to it', function () {
+    const effects: object[] = [];
+    game.on('cardeffect', (event: any) => {
+      effects.push({ draw: event.draw, skip: event.skip, reverse: event.reverse, endTurn: event.endTurn });
+      expect(event.game).toBe(game);
+      event.draw = 3;
+      event.skip = 0;
+    });
+    const drawTwo = new Card(Value.DRAW_TWO, Color.RED);
+    game.currentPlayer.hand = [drawTwo, new Card(Value.ONE, Color.RED)];
+    const bia = game.getPlayer('Bia');
+    const before = bia.hand.length;
+
+    game.play(drawTwo);
+
+    expect(effects).toEqual([{ draw: 2, skip: 1, reverse: false, endTurn: true }]);
+    expect(bia.hand).toHaveLength(before + 3);
+    expect(game.currentPlayer).toBe(bia);
+  });
+
+  it('keeps the turn when cardeffect sets endTurn to false', function () {
+    game.on('cardeffect', (event: any) => {
+      event.endTurn = false;
+    });
+    const one = new Card(Value.ONE, Color.RED);
+    game.currentPlayer.hand = [one, new Card(Value.TWO, Color.RED)];
+
+    game.play(one);
+
+    expect(game.currentPlayer.name).toBe('Ana');
+  });
+
+  it('drops the effect when cardeffect is canceled', function () {
+    game.on('cardeffect', () => false);
+    const skip = new Card(Value.SKIP, Color.RED);
+    game.currentPlayer.hand = [skip, new Card(Value.TWO, Color.RED)];
+
+    game.play(skip);
+
+    expect(game.currentPlayer.name).toBe('Bia');
+  });
+
+  it('draws the quantity beforedraw listeners leave', function () {
+    game.on('beforedraw', (event: any) => {
+      expect(event.game).toBe(game);
+      event.quantity = 3;
+    });
+    const ana = game.currentPlayer;
+    const before = ana.hand.length;
+
+    game.draw();
+
+    expect(ana.hand).toHaveLength(before + 3);
+  });
+
+  it('fires roundstart on every new round', function () {
+    const rounds: Game[] = [];
+    game.on('roundstart', (event: any) => {
+      rounds.push(event.game);
+    });
+
+    game.newGame();
+
+    expect(rounds).toEqual([game]);
+  });
+
+  it('starts a fresh turn when the current player is set', function () {
+    game.draw();
+    expect(game.hasDrawn).toBe(true);
+
+    game.currentPlayer = game.getPlayer('Caio');
+
+    expect(game.hasDrawn).toBe(false);
+  });
+});

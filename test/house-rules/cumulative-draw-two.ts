@@ -1,6 +1,4 @@
-import { Card, Value } from '../../src/card';
-import { Game } from '../../src/game';
-import CumulativeDrawTwo from '../../src/house-rules/cumulative-draw-two';
+import { Card, CumulativeDrawTwo, Game, Value } from '../../src/uno-engine';
 
 describe('House Rule: Cumulative draw two', function () {
   let game: Game;
@@ -71,7 +69,7 @@ describe('House Rule: Cumulative draw two', function () {
 
     expect(curr.hand).toEqual([five]);
     expect(game.discardedCard).toBe(drawTwo);
-    expect(game.cardsToDraw).toBe(2);
+    expect(game.rule(CumulativeDrawTwo).cardsToDraw).toBe(2);
     expect(game.isOver).toBe(false);
   });
 
