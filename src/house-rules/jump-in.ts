@@ -39,12 +39,16 @@ const JumpIn: HouseRule<JumpInApi> = {
           throw new Error(`${player} does not have card ${card} at hand`);
 
         const previous = game.currentPlayer;
+        const previousHasDrawn = game.hasDrawn;
         game.currentPlayer = player;
         try {
           game.play(card);
         } catch (error) {
-          // another rule refused the play: the turn goes back to whom it was
-          if (game.currentPlayer === player) game.currentPlayer = previous;
+          // another rule refused the play: the turn goes back to whom it was, as it was
+          if (game.currentPlayer === player) {
+            game.currentPlayer = previous;
+            game.hasDrawn = previousHasDrawn;
+          }
           throw error;
         }
       },

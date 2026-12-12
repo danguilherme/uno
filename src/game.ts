@@ -165,6 +165,14 @@ export class Game extends CancelableEventEmitter {
   }
 
   /**
+   * For house rules that move the turn around: restores whether the current player
+   * has drawn in this turn (setting {@link Game.currentPlayer} resets it).
+   */
+  set hasDrawn(drawn: boolean) {
+    this.drawn = drawn;
+  }
+
+  /**
    * Whether the given player has yelled UNO! and still holds the card(s) it was yelled for.
    */
   hasYelledUno(player: Player | string) {

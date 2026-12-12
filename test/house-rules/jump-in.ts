@@ -51,6 +51,35 @@ describe('House Rule: Jump in', function () {
     expect(game.currentPlayer.name).toBe('Ana');
   });
 
+  it('gives a refused jump-in turn back with its draw already spent', function () {
+    const refusing = new Game(
+      ['Ana', 'Bia', 'Caio'],
+      [
+        JumpIn,
+        {
+          setup(g: Game) {
+            g.on('beforecardplay', ({ player }: { player: { name: string } }) => {
+              if (player.name === 'Caio') throw new Error('Caio may not play');
+            });
+          },
+        },
+      ],
+    );
+    const ana = refusing.getPlayer('Ana');
+    const caio = refusing.getPlayer('Caio');
+    refusing.currentPlayer = ana;
+    refusing.discardedCard = new Card(Value.SEVEN, Color.RED);
+    refusing.draw();
+    const seven = new Card(Value.SEVEN, Color.RED);
+    caio.hand = [seven, new Card(Value.ONE, Color.BLUE)];
+
+    expect(() => refusing.rule(JumpIn).jumpIn(caio, seven)).toThrow('Caio may not play');
+
+    expect(refusing.currentPlayer).toBe(ana);
+    expect(refusing.hasDrawn).toBe(true);
+    expect(() => refusing.draw()).toThrow();
+  });
+
   it('is not allowed without the house rule', function () {
     const plain = new Game(['Ana', 'Bia']);
     expect(plain.rule(JumpIn)).toBeUndefined();
